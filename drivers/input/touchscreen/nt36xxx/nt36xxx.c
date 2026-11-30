@@ -4447,11 +4447,7 @@ err_malloc_xbuf:
  *	Executive outcomes. 0---succeed.
  ******************************************************
  */
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
 static void nvt_spi_remove(struct spi_device *client)
-#else
-static int32_t nvt_spi_remove(struct spi_device *client)
-#endif
 {
 	struct nvt_spi_data_t *ts = nvt_spi_data;
 
@@ -4526,10 +4522,6 @@ static int32_t nvt_spi_remove(struct spi_device *client)
 
 	kfree(ts);
 	ts = NULL;
-
-#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 1, 0))
-	return 0;
-#endif
 }
 
 static void nvt_spi_shutdown(struct spi_device *client)

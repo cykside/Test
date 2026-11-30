@@ -1139,7 +1139,7 @@ static int disp_cc_sdmmagpie_probe(struct platform_device *pdev)
 	/* Enable clock gating for DSI and MDP clocks */
 	regmap_update_bits(regmap, DISP_CC_MISC_CMD, 0x7f0, 0x7f0);
 
-	ret = qcom_cc_really_probe(pdev, &disp_cc_sdmmagpie_desc, regmap);
+	ret = qcom_cc_really_probe(&pdev->dev, &disp_cc_sdmmagpie_desc, regmap);
 	if (ret) {
 		dev_err(&pdev->dev, "Failed to register Display CC clocks\n");
 		return ret;

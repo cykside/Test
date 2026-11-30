@@ -2273,7 +2273,7 @@ static int cam_cc_sdmmagpie_probe(struct platform_device *pdev)
 	clk_fabia_pll_configure(&cam_cc_pll3, regmap, &cam_cc_pll3_config);
 	clk_fabia_pll_configure(&cam_cc_pll4, regmap, &cam_cc_pll3_config);
 
-	ret = qcom_cc_really_probe(pdev, &cam_cc_sdmmagpie_desc, regmap);
+	ret = qcom_cc_really_probe(&pdev->dev, &cam_cc_sdmmagpie_desc, regmap);
 	if (ret) {
 		dev_err(&pdev->dev, "Failed to register Camera CC clocks\n");
 		return ret;

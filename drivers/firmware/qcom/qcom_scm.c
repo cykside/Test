@@ -327,6 +327,52 @@ static int qcom_scm_call(struct device *dev, const struct qcom_scm_desc *desc,
 	}
 }
 
+#ifdef CONFIG_QSEECOM
+#include <soc/qcom/qseecom_scm.h>
+
+/**
+ * qcom_scm_qseecom_call() - Perform a downstream-style QSEECOM SCM call.
+ * @cmd_id: complete SMC function id as the downstream QSEECOM driver builds
+ *          it with SCM_SIP_FNID()/SCM_QSEEOS_FNID(): fast call, SMC32, owner
+ *          (SIP or Trusted OS), service and command.
+ * @desc:   argument info and arguments in; the three results (x1..x3) out.
+ * @retry:  unused, the caller (drivers/misc/qseecom) owns its retry loop.
+ *
+ * The downstream driver hands over a finished function id, this SCM core
+ * wants owner/svc/cmd split out of it, so decode and go through the normal
+ * qcom_scm_call() path (same register layout: x0 = id, x1 = arginfo,
+ * x2.. = arguments; results in x1..x3).
+ *
+ * Return: Zero on success, a negative errno on failure (remapped from the
+ * secure world's status); desc->ret[] carries the QSEE application result.
+ */
+int qcom_scm_qseecom_call(u32 cmd_id, struct qseecom_scm_desc *desc, bool retry)
+{
+	struct qcom_scm_desc scm_desc = {
+		.owner = (cmd_id >> ARM_SMCCC_OWNER_SHIFT) & ARM_SMCCC_OWNER_MASK,
+		.svc = (cmd_id >> 8) & 0xff,
+		.cmd = cmd_id & 0xff,
+		.arginfo = desc->arginfo,
+	};
+	unsigned int arglen = desc->arginfo & 0xf;
+	unsigned int i;
+	struct qcom_scm_res res = {};
+	int ret;
+
+	for (i = 0; i < arglen && i < MAX_QCOM_SCM_ARGS; i++)
+		scm_desc.args[i] = desc->args[i];
+
+	ret = qcom_scm_call(__scm ? __scm->dev : NULL, &scm_desc, &res);
+
+	desc->ret[0] = res.result[0];
+	desc->ret[1] = res.result[1];
+	desc->ret[2] = res.result[2];
+
+	return ret;
+}
+EXPORT_SYMBOL(qcom_scm_qseecom_call);
+#endif /* CONFIG_QSEECOM */
+
 /**
  * qcom_scm_call_atomic() - atomic variation of qcom_scm_call()
  * @dev:	device

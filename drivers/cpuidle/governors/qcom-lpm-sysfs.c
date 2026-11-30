@@ -205,9 +205,14 @@ void remove_global_sysfs_nodes(void)
 
 int create_global_sysfs_nodes(void)
 {
-	struct kobject *cpuidle_kobj = &cpu_subsys.dev_root->kobj;
+	struct device *dev_root = bus_get_dev_root(&cpu_subsys);
+	struct kobject *cpuidle_kobj;
 
+	if (!dev_root)
+		return -ENODEV;
+	cpuidle_kobj = &dev_root->kobj;
 	qcom_lpm_kobj = kobject_create_and_add(KBUILD_MODNAME, cpuidle_kobj);
+	put_device(dev_root);
 	if (!qcom_lpm_kobj)
 		return -ENOMEM;
 

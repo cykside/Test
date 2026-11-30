@@ -194,10 +194,9 @@ static int onewire_gpio_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int onewire_gpio_remove(struct platform_device *pdev)
+static void onewire_gpio_remove(struct platform_device *pdev)
 {
 	g_ow = NULL;
-	return 0;
 }
 
 static const struct of_device_id onewire_gpio_dt_match[] = {

@@ -434,7 +434,7 @@ err_cdev_add:
 	return ret;
 }
 
-static int mem_buf_msgq_remove(struct platform_device *pdev)
+static void mem_buf_msgq_remove(struct platform_device *pdev)
 {
 #ifdef CONFIG_RECLAIM_LENT_MEMORY
 	struct dentry *dir = platform_get_drvdata(pdev);
@@ -445,7 +445,6 @@ static int mem_buf_msgq_remove(struct platform_device *pdev)
 	device_destroy(mem_buf_class, mem_buf_dev_no);
 	cdev_del(&mem_buf_char_dev);
 	mem_buf_msgq_free(&pdev->dev);
-	return 0;
 }
 
 static const struct of_device_id mem_buf_msgq_match_tbl[] = {
@@ -471,7 +470,7 @@ static int __init mem_buf_init(void)
 	if (ret < 0)
 		goto err_chrdev_region;
 
-	mem_buf_class = class_create(THIS_MODULE, "membuf");
+	mem_buf_class = class_create("membuf");
 	if (IS_ERR(mem_buf_class)) {
 		ret = PTR_ERR(mem_buf_class);
 		goto err_class_create;
@@ -502,4 +501,4 @@ module_exit(mem_buf_exit);
 
 MODULE_DESCRIPTION("Qualcomm Technologies, Inc. Memory Buffer Sharing driver");
 MODULE_LICENSE("GPL");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");

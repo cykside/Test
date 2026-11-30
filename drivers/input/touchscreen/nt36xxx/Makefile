@@ -4,7 +4,7 @@
 #
 # One source set, two buses: the I2C and the SPI halves of nt36xxx.c are
 # selected by NVT_NT36XXX_SPI at compile time, so a kernel can only build one
-# of them (Kconfig keeps the two options exclusive).
+# of them (the SPI one wins if both are enabled).
 ccflags-y += -DCONFIG_TOUCHSCREEN_NT36XXX_LATE_EN=1
 
 ifdef CONFIG_TOUCHSCREEN_NT36XXX_SPI

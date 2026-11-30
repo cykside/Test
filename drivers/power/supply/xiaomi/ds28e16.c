@@ -1004,13 +1004,12 @@ static int ds28e16_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int ds28e16_remove(struct platform_device *pdev)
+static void ds28e16_remove(struct platform_device *pdev)
 {
 	struct ds28e16_data *ds = platform_get_drvdata(pdev);
 
 	cancel_delayed_work_sync(&ds->verify_work);
 	WRITE_ONCE(g_ds, NULL);
-	return 0;
 }
 
 static const struct of_device_id ds28e16_dt_match[] = {

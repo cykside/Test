@@ -2318,7 +2318,7 @@ static struct i2c_driver bq2597x_charger_driver = {
 		.dev_groups = bq2597x_groups,
 	},
 	.id_table	= bq2597x_charger_id,
-	.probe_new	= bq2597x_charger_probe,
+	.probe		= bq2597x_charger_probe,
 	.remove		= bq2597x_charger_remove,
 	.shutdown	= bq2597x_charger_shutdown,
 };

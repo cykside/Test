@@ -28,9 +28,9 @@
 #define REG_SIZE 0x1000
 #define PINGROUP(id, base, f1, f2, f3, f4, f5, f6, f7, f8, f9)	\
 	{						\
-		.name = "gpio" #id,			\
-		.pins = gpio##id##_pins,		\
-		.npins = (unsigned int)ARRAY_SIZE(gpio##id##_pins),	\
+		.grp = PINCTRL_PINGROUP("gpio" #id,	\
+			gpio##id##_pins,		\
+			ARRAY_SIZE(gpio##id##_pins)),	\
 		.funcs = (int[]){			\
 			msm_mux_gpio, /* gpio mode */	\
 			msm_mux_##f1,			\
@@ -71,9 +71,9 @@
 
 #define SDC_QDSD_PINGROUP(pg_name, ctl, pull, drv)	\
 	{						\
-		.name = #pg_name,			\
-		.pins = pg_name##_pins,			\
-		.npins = (unsigned int)ARRAY_SIZE(pg_name##_pins),	\
+		.grp = PINCTRL_PINGROUP(#pg_name,	\
+			pg_name##_pins,		\
+			ARRAY_SIZE(pg_name##_pins)),	\
 		.ctl_reg = ctl,				\
 		.io_reg = 0,				\
 		.intr_cfg_reg = 0,			\
@@ -96,9 +96,9 @@
 
 #define UFS_RESET(pg_name, offset)				\
 	{						\
-		.name = #pg_name,			\
-		.pins = pg_name##_pins,			\
-		.npins = (unsigned int)ARRAY_SIZE(pg_name##_pins),	\
+		.grp = PINCTRL_PINGROUP(#pg_name,	\
+			pg_name##_pins,		\
+			ARRAY_SIZE(pg_name##_pins)),	\
 		.ctl_reg = offset,			\
 		.io_reg = offset + 0x4,			\
 		.intr_cfg_reg = 0,			\
@@ -1077,7 +1077,7 @@ static const char * const qup14_groups[] = {
 	"gpio110", "gpio111", "gpio112", "gpio113",
 };
 
-static const struct msm_function sdmmagpie_functions[] = {
+static const struct pinfunction sdmmagpie_functions[] = {
 	FUNCTION(qup01),
 	FUNCTION(gpio),
 	FUNCTION(phase_flag0),
@@ -1538,7 +1538,6 @@ static struct platform_driver sdmmagpie_pinctrl_driver = {
 		.of_match_table = sdmmagpie_pinctrl_of_match,
 	},
 	.probe = sdmmagpie_pinctrl_probe,
-	.remove = msm_pinctrl_remove,
 };
 
 static int __init sdmmagpie_pinctrl_init(void)

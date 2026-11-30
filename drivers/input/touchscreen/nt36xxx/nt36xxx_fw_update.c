@@ -1998,7 +1998,7 @@ void nvt_spi_update_firmware_work(struct work_struct *work)
 	struct nvt_spi_data_t *ts = nvt_spi_data;
 
 	mutex_lock(&ts->lock);
-	nvt_spi_update_firmware(NVT_SPI_BOOT_UPDATE_FIRMWARE_NAME);
+	nvt_spi_update_firmware((char *)nvt_spi_boot_fw_name);
 	mutex_unlock(&ts->lock);
 }
 #endif

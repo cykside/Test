@@ -2344,6 +2344,13 @@ struct nvt_spi_data_t *nvt_spi_data;
 static struct workqueue_struct *nvt_spi_fwu_wq;
 #endif
 
+/*
+ * Firmware to download at boot: the board lists one name per panel phandle
+ * (novatek,firmware-names), surya has one per LCD vendor. Without it the
+ * NVT_SPI_BOOT_UPDATE_FIRMWARE_NAME default is requested.
+ */
+const char *nvt_spi_boot_fw_name = NVT_SPI_BOOT_UPDATE_FIRMWARE_NAME;
+
 #if defined(CONFIG_DRM)
 static struct drm_panel *active_spi_panel;
 static void nvt_spi_panel_notifier_callback(enum panel_event_notifier_tag tag,
@@ -3503,7 +3510,7 @@ static void nvt_spi_esd_check_func(struct work_struct *work)
 		mutex_lock(&ts->lock);
 		NVT_ERR("do ESD recovery, timer = %d, retry = %d\n", timer, nvt_spi_esd_retry);
 		/* do esd recovery, reload fw */
-		nvt_spi_update_firmware(NVT_SPI_BOOT_UPDATE_FIRMWARE_NAME);
+		nvt_spi_update_firmware((char *)nvt_spi_boot_fw_name);
 		mutex_unlock(&ts->lock);
 		/* update interrupt timer */
 		nvt_spi_irq_timer = jiffies;
@@ -3673,7 +3680,7 @@ static irqreturn_t nvt_spi_work_func(int irq, void *data)
 	/* ESD protect by WDT */
 	if (nvt_spi_wdt_fw_recovery(point_data)) {
 		NVT_ERR("Recover for fw reset, %02X\n", point_data[1]);
-		nvt_spi_update_firmware(NVT_SPI_BOOT_UPDATE_FIRMWARE_NAME);
+		nvt_spi_update_firmware((char *)nvt_spi_boot_fw_name);
 		goto XFER_ERROR;
 	}
 #endif /* #if NVT_SPI_TOUCH_WDT_RECOVERY */
@@ -3975,7 +3982,14 @@ static int nvt_spi_check_dt(struct device_node *np)
 		panel = of_drm_find_panel(node);
 		of_node_put(node);
 		if (!IS_ERR(panel)) {
+			const char *fw_name;
+
 			active_spi_panel = panel;
+			if (!of_property_read_string_index(np,
+					"novatek,firmware-names", i, &fw_name))
+				nvt_spi_boot_fw_name = fw_name;
+			NVT_LOG("active panel %d, firmware %s\n", i,
+				nvt_spi_boot_fw_name);
 			return 0;
 		}
 	}
@@ -4000,7 +4014,7 @@ static int32_t nvt_spi_late_probe(struct spi_device *client)
 		}
 	}
 
-	if (nvt_spi_update_firmware(NVT_SPI_BOOT_UPDATE_FIRMWARE_NAME))
+	if (nvt_spi_update_firmware((char *)nvt_spi_boot_fw_name))
 		NVT_ERR("download firmware failed, ignore check fw state\n");
 	else
 		nvt_spi_check_fw_reset_state(NVT_SPI_RESET_STATE_REK);
@@ -4111,7 +4125,7 @@ static int32_t nvt_spi_probe(struct spi_device *client)
 	spi_set_drvdata(client, ts);
 
 	//---prepare for spi parameter---
-	if (ts->client->master->flags & SPI_MASTER_HALF_DUPLEX) {
+	if (ts->client->controller->flags & SPI_CONTROLLER_HALF_DUPLEX) {
 		NVT_ERR("Full duplex not supported by master\n");
 		ret = -EIO;
 		goto err_ckeck_full_duplex;
@@ -4433,7 +4447,11 @@ err_malloc_xbuf:
  *	Executive outcomes. 0---succeed.
  ******************************************************
  */
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
+static void nvt_spi_remove(struct spi_device *client)
+#else
 static int32_t nvt_spi_remove(struct spi_device *client)
+#endif
 {
 	struct nvt_spi_data_t *ts = nvt_spi_data;
 
@@ -4509,7 +4527,9 @@ static int32_t nvt_spi_remove(struct spi_device *client)
 	kfree(ts);
 	ts = NULL;
 
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 1, 0))
 	return 0;
+#endif
 }
 
 static void nvt_spi_shutdown(struct spi_device *client)
@@ -4685,7 +4705,7 @@ static int32_t nvt_spi_resume(struct device *dev)
 	gpio_set_value(ts->reset_gpio, 1);
 #endif
 
-	if (nvt_spi_update_firmware(NVT_SPI_BOOT_UPDATE_FIRMWARE_NAME))
+	if (nvt_spi_update_firmware((char *)nvt_spi_boot_fw_name))
 		NVT_ERR("download firmware failed, ignore check fw state\n");
 	else
 		nvt_spi_check_fw_reset_state(NVT_SPI_RESET_STATE_REK);
@@ -4818,6 +4838,8 @@ static const struct spi_device_id nvt_spi_id[] = {
 #ifdef CONFIG_OF
 static const struct of_device_id nvt_spi_match_table[] = {
 	{ .compatible = "novatek,NVT-ts",},
+	/* surya: the 4.14 xiaomi trees name the SPI ICs this way */
+	{ .compatible = "novatek,NVT-ts-spi",},
 	{ },
 };
 #endif
@@ -4829,7 +4851,6 @@ static struct spi_driver nvt_spi_driver = {
 	.id_table	= nvt_spi_id,
 	.driver = {
 		.name	= NVT_SPI_NAME,
-		.owner	= THIS_MODULE,
 #ifdef CONFIG_OF
 		.of_match_table = nvt_spi_match_table,
 #endif

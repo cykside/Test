@@ -47,6 +47,9 @@ endif
 ifeq ($(CONFIG_MACH_XIAOMI_SWEET), y)
 include $(LEGACY_PATH)/config/sweetauto.conf
 endif
+ifeq ($(CONFIG_MACH_XIAOMI_SURYA), y)
+include $(LEGACY_PATH)/config/suryaauto.conf
+endif
 ifeq ($(CONFIG_ARCH_HOLI):$(CONFIG_QTI_AUDIO_SM6150), y:)
 include $(LEGACY_PATH)/config/holiauto.conf
 endif
@@ -107,6 +110,10 @@ endif
 ifeq ($(CONFIG_MACH_XIAOMI_SWEET), y)
 LINUXINCLUDE    += \
                 -include $(LEGACY_PATH)/config/sweetautoconf.h
+endif
+ifeq ($(CONFIG_MACH_XIAOMI_SURYA), y)
+LINUXINCLUDE    += \
+                -include $(LEGACY_PATH)/config/suryaautoconf.h
 endif
 ifeq ($(CONFIG_ARCH_HOLI):$(CONFIG_QTI_AUDIO_SM6150), y:)
 LINUXINCLUDE    += \

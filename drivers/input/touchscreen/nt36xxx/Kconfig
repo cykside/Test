@@ -1,7 +1,17 @@
 # SPDX-License-Identifier: GPL-2.0-only
 config TOUCHSCREEN_NT36XXX_I2C
 	tristate "Novatek NT36xxx I2C touchscreen (Qualcomm touch-drivers copy)"
-	depends on I2C && INPUT_TOUCHSCREEN
+	depends on I2C && INPUT_TOUCHSCREEN && !TOUCHSCREEN_NT36XXX_SPI
 	help
 	  Novatek NT36xxx (e.g. NT36672A TDDI) I2C touch driver, copied from
 	  Qualcomm opensource/touch-drivers/nt36xxx for in-kernel builds.
+
+config TOUCHSCREEN_NT36XXX_SPI
+	tristate "Novatek NT36xxx SPI touchscreen (Qualcomm touch-drivers copy)"
+	depends on SPI && INPUT_TOUCHSCREEN && !TOUCHSCREEN_NT36XXX_I2C
+	help
+	  The SPI half of the same Novatek NT36xxx driver (the no-flash,
+	  host-download ICs such as the NT36672C on the Xiaomi surya). Both
+	  halves share the sources and differ only in the NVT_NT36XXX_SPI
+	  define, so one kernel builds one of them; the Kconfig keeps them
+	  exclusive.

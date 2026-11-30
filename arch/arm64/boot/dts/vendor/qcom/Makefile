@@ -7,6 +7,12 @@ dtb-$(CONFIG_MACH_XIAOMI_SWEET) += sweet-sdmmagpie-overlay.dtbo
 sweet-sdmmagpie-dtbo-check-dtbs := sweet-sdmmagpie.dtb sweet-sdmmagpie-overlay.dtbo
 dtb-$(CONFIG_MACH_XIAOMI_SWEET) += sweet-sdmmagpie-dtbo-check.dtb
 dtb-$(CONFIG_MACH_XIAOMI_DAVINCI) += davinci-sdmmagpie.dtb
+# surya dtbo for ABL (packed into dtbo.img with mkdtboimg), and a build-time
+# check that it applies to the DTB (surya-sdmmagpie-dtbo-check.dtb, not shipped)
+dtb-$(CONFIG_MACH_XIAOMI_SURYA) += surya-sdmmagpie.dtb
+dtb-$(CONFIG_MACH_XIAOMI_SURYA) += surya-sdmmagpie-overlay.dtbo
+surya-sdmmagpie-dtbo-check-dtbs := surya-sdmmagpie.dtb surya-sdmmagpie-overlay.dtbo
+dtb-$(CONFIG_MACH_XIAOMI_SURYA) += surya-sdmmagpie-dtbo-check.dtb
 
 # The violet ABL hangs before the kernel on a DTB of 381,880 bytes or more
 # (4.14's 630 KB one passes; the mechanism is unknown). A full __symbols__

@@ -1,0 +1,827 @@
+/dts-v1/;
+
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * surya (POCO X3 NFC, sm7125 / sdmmagpie) on the 6.1 sdmmagpie DT.
+ *
+ * Board layer over xiaomi-sdmmagpie-common.dtsi: identity, battery profiles,
+ * the Xiaomi power-mitigation nodes, fingerprint, the 1-wire battery
+ * authentication, the PMIC overrides (charging, fuel gauge, thermistors,
+ * flash/torch/RGB LEDs), USB, the microSD slot and the I2C devices. The
+ * display, touch, audio, camera and pinctrl boards live in their own files:
+ *
+ *   surya-display.dtsi  the NT36672C LCDs and the WLED backlight
+ *   surya-touch.dtsi    the NT36672C touch on qupv3_se0 SPI
+ *   surya-audio.dtsi    WCD937x, the TAS256x amplifier on the tertiary MI2S
+ *   surya-camera.dtsi   the cameras, EEPROMs, actuators and flash LEDs
+ *   surya-pinctrl.dtsi  the board pin groups
+ *
+ * Hardware values come from the Xiaomi 4.14 surya DT
+ * (arch/arm64/boot/dts/qcom/{surya-sdmmagpie.dts,surya/*.dtsi}, the CAF
+ * sdmmagpie IDP DT it was built on included); the differences forced by the
+ * 6.1 base DT are marked inline. Not carried over: the PM8009 and the
+ * smb1355/smb1390 charge pumps (not in the base DT), the 4.14 ramoops node
+ * (the base has its own), the PON timers (the base PON node has no pon_1/
+ * pon_3 children), the se11 SPI codec-slave node (no driver).
+ */
+
+#include "xiaomi-sdmmagpie-common.dtsi"
+
+/ {
+	model = "Xiaomi POCO X3 NFC (surya)";
+	compatible = "xiaomi,surya", "qcom,sdmmagpie";
+	qcom,board-id = <34 0>;
+
+	/* surya battery profiles (4.14 surya-sdmmagpie-idp.dtsi: the two M703 ones) */
+	mtp_batterydata: qcom,battery-data {
+		qcom,batt-id-range-pct = <15>;
+
+		#include "batterydata-M703-PM7150B-ATL-5160mah.dtsi"
+		#include "batterydata-M703-ATL-6000mah.dtsi"
+	};
+};
+
+/* 4.14 surya-sdmmagpie-idp.dtsi + surya-sdmmagpie-overlay.dtsi, &soc devices */
+&soc {
+	/*
+	 * The QC3.0 / USB-PD charge parameters. No 6.1 kernel driver reads them
+	 * (4.14 read the mi, FFC/pump options in its own smb5 code); kept for the
+	 * user-space charging HAL that walks the DT for them.
+	 */
+	cp_qc30 {
+		compatible = "xiaomi,cp-qc30";
+		status = "ok";
+		mi,qc3-bat-volt-max = <4450>;
+		mi,qc3-ffc-bat-volt-max = <4480>;
+		mi,qc3-bat-curr-max = <5400>;
+		mi,qc3-bus-volt-max = <12000>;
+		mi,qc3-bus-curr-max = <2100>;
+	};
+
+	usbpd_pm {
+		compatible = "xiaomi,usbpd-pm";
+		status = "ok";
+		mi,pd-bat-volt-max = <4450>;
+		mi,pd-ffc-bat-volt-max = <4480>;
+		mi,pd-bat-curr-max = <6000>;
+		mi,pd-bus-volt-max = <12000>;
+		mi,pd-bus-curr-max = <3000>;
+		mi,pd-bus-curr-compensate = <100>;
+	};
+
+	/* FROM-4.14 (dt/414/xiaomi/surya/surya-sdmmagpie-idp.dtsi): Goodix fingerprint (GF3208 TEE driver) */
+	goodix_fp {
+		compatible = "goodix,fingerprint";
+		interrupt-parent = <&tlmm>;
+		interrupt = <89 0x0>;
+		vcc_spi-supply = <&pm6150l_l7>;
+		vcc_ana-supply = <&pm6150l_l7>;
+		vdd_io-supply = <&pm6150l_l7>;
+		fp-gpio-irq = <&tlmm 89 0x00>;
+		fp-gpio-reset = <&tlmm 90 0x00>;
+		status = "okay";
+	};
+
+	/* FROM-4.14 (dt/414/xiaomi/surya/surya-sdmmagpie-idp.dtsi): FPC1020 (TEE driver), same pins */
+	fpc1020 {
+		status = "ok";
+		compatible = "fpc,fpc1020";
+		interrupt-parent = <&tlmm>;
+		interrupts = <89 0x0>;
+		fpc,gpio_rst    = <&tlmm 90 0x0>;
+		fpc,gpio_irq    = <&tlmm 89 0x0>;
+		vcc_spi-supply  = <&pm6150l_l8>;
+		vdd_io-supply   = <&pm6150l_l8>;
+		vdd_ana-supply  = <&pm6150l_l8>;
+
+		pinctrl-names = "fpc1020_reset_reset",
+				"fpc1020_reset_active",
+				"fpc1020_irq_active";
+
+		pinctrl-0 = <&msm_gpio_90>;
+		pinctrl-1 = <&msm_gpio_90_output_high>;
+		pinctrl-2 = <&msm_gpio_89>;
+	};
+
+	/* FROM-4.14 (dt/414/xiaomi/surya/surya-sdmmagpie-overlay.dtsi): battery authentication, 1-wire */
+	onewire_gpio: onewire_gpio {
+		compatible = "xiaomi,onewire_gpio";
+		label = "xm_onewire";
+		xiaomi,version = <1>;
+		xiaomi,ow_gpio = <&tlmm 6 0x00>;
+		xiaomi,gpio_number = <6>;
+		mi,onewire-gpio-cfg-addr = <0x03906000 0x4>;
+		pinctrl-names = "onewire_active", "onewire_sleep";
+		pinctrl-0 = <&onewire_gpio_active>;
+		pinctrl-1 = <&onewire_gpio_sleep>;
+		status = "ok";
+	};
+
+	/* FROM-4.14 (dt/414/xiaomi/surya/surya-sdmmagpie-overlay.dtsi): target only, 4.14 bindings, check */
+	maxim_ds28e16: maxim_ds28e16 {
+		compatible = "maxim,ds28e16";
+		label = "max_ds28e16";
+		maxim,version = <1>;
+		status = "ok";
+	};
+
+};
+
+/* 4.14 surya-sdmmagpie-overlay.dtsi: the 1-wire pin groups */
+&tlmm {
+	onewire_gpio_active: onewire_gpio_active {
+		mux {
+			pins = "gpio6";
+			function = "gpio";
+		};
+
+		config {
+			pins = "gpio6";
+			drive-strength = <2>;
+			bias-pull-up;
+		};
+	};
+
+	onewire_gpio_sleep: onewire_gpio_sleep {
+		mux {
+			pins = "gpio6";
+			function = "gpio";
+		};
+
+		config {
+			pins = "gpio6";
+			drive-strength = <2>;
+			bias-pull-up;
+		};
+	};
+};
+
+/*
+ * 4.14 surya-sdmmagpie-regulator.dtsi: L18 is the panel/touch VDDIO rail
+ * (1.8 V) on surya, not the sm6150 3.0 V switch the base DT has, so the
+ * RPMh resource becomes a VRM LDO there (the XOB form only votes enable and
+ * has no voltage). The 4.14 override only switches the compatible and sets
+ * the CAF "1.8 V LDO" range (as L13A/L19A in the base); the init voltage
+ * follows the base convention for that range.
+ */
+&soc {
+	rpmh-regulator-ldoa18 {
+		compatible = "qcom,rpmh-vrm-regulator";
+		qcom,regulator-type = "pmic5-ldo";
+		qcom,supported-modes = <RPMH_REGULATOR_MODE_LPM RPMH_REGULATOR_MODE_HPM>;
+		qcom,mode-threshold-currents = <0 1>;
+	};
+};
+
+&L18A {
+	regulator-min-microvolt = <1696000>;
+	regulator-max-microvolt = <1904000>;
+	qcom,init-voltage = <1696000>;
+	qcom,init-mode = <RPMH_REGULATOR_MODE_LPM>;
+};
+
+/* 4.14 surya-sdmmagpie-regulator.dtsi: fingerprint rails */
+&L7C {
+	regulator-always-on;
+};
+
+&L8C {
+	regulator-always-on;
+};
+
+/*
+ * 4.14 surya-sdmmagpie-idp.dtsi, the Xiaomi charger options that the 6.1
+ * qpnp-smb5 driver reads. Not carried over (no 6.1 reader): the mi, FFC,
+ * six-pin step charge, pump switch and QC class options.
+ */
+&pm6150_charger {
+	/delete-property/ qcom,step-charging-enable;
+	/delete-property/ qcom,fcc-stepping-enable;
+
+	io-channels = <&pm6150_vadc ADC5_USB_IN_V_16>, <&pm6150_vadc ADC5_USB_IN_I>, <&pm6150_vadc ADC5_CHG_TEMP>, <&pm6150_vadc ADC5_DIE_TEMP>, <&pm6150l_vadc ADC5_AMUX_THM1_100K_PU>, <&pm6150_vadc ADC5_SBUx>, <&pm6150_vadc ADC5_VPH_PWR>, <&pm6150_qg PSY_IIO_RESISTANCE_ID>, <&pm6150_qg PSY_IIO_VOLTAGE_NOW>, <&pm6150_qg PSY_IIO_TEMP>, <&pm6150_qg PSY_IIO_CAPACITY>, <&pm6150_qg PSY_IIO_VOLTAGE_OCV>, <&pm6150_qg PSY_IIO_VOLTAGE_AVG>, <&pm6150_qg PSY_IIO_DEBUG_BATTERY>, <&pm6150_qg PSY_IIO_REAL_CAPACITY>, <&pm6150_qg PSY_IIO_CC_SOC>, <&pm6150_qg PSY_IIO_CURRENT_NOW>, <&pm6150_qg PSY_IIO_VOLTAGE_MAX>, <&pm6150_qg PSY_IIO_CHARGE_FULL>, <&pm6150_qg PSY_IIO_CHARGE_COUNTER>, <&pm6150_qg PSY_IIO_CYCLE_COUNT>, <&pm6150_qg PSY_IIO_CHARGE_FULL_DESIGN>, <&pm6150_qg PSY_IIO_TIME_TO_FULL_NOW>;
+	io-channel-names = "usb_in_voltage", "usb_in_current", "chg_temp", "die_temp", "conn_temp", "sbux_res", "vph_voltage", "resistance_id", "voltage_now", "temp", "capacity", "voltage_ocv", "voltage_avg", "debug_battery", "real_capacity", "cc_soc", "current_now", "voltage_max", "charge_full", "charge_counter", "cycle_count", "charge_full_design", "time_to_full_now";
+	qcom,battery-data = <&mtp_batterydata>;
+	qcom,usb-icl-ua = <3000000>;
+	qcom,auto-recharge-soc = <99>;
+	qcom,fcc-max-ua = <6000000>;
+	qcom,fv-max-uv = <4480000>;
+	qcom,chg-term-src = <1>;
+	qcom,chg-term-current-ma = <(-200)>;
+	qcom,sec-charger-config = <0>;
+	qcom,thermal-mitigation = <6000000 5500000 4900000 4600000 4500000 4400000 4200000
+				  3800000 3800000 3600000 3400000 3200000 3000000 2200000
+				  800000 700000>;
+	qcom,fcc-step-delay-ms = <100>;
+	qcom,fcc-step-size-ua = <100000>;
+	qcom,disable-sw-thermal-regulation;
+	qcom,disable-fcc-restriction;
+	qcom,smb-internal-pull-kohm = <0>;
+	qcom,disable-suspend-on-collapse;
+	qcom,lpd-disable;
+};
+
+/* 4.14 surya-sdmmagpie-idp.dtsi (the mi, options have no 6.1 reader; kept for parity) */
+&pm6150_pdphy {
+	mi,non-qcom-pps-ctrl;
+	mi,pd_curr_limit = <1>;
+	mi,pd_max_curr_limit = <4000000>;
+	mi,limit_pd_unverified_pps_vbus = <1>;
+	mi,pd_unverified_pps_max_vbus_limit = <9500000>;
+};
+
+/* 4.14 surya-pm6150.dtsi (the deletes) + surya-sdmmagpie-idp.dtsi (the values) */
+&pm6150_qg {
+	qcom,battery-data = <&mtp_batterydata>;
+	qcom,qg-iterm-ma = <350>;
+	qcom,tcss-enable;
+	qcom,vbatt-cutoff-mv = <3400>;
+	qcom,vbatt-low-mv = <3500>;
+	qcom,vbatt-low-cold-mv = <3700>;
+	qcom,vbatt-empty-mv = <3000>;
+	qcom,vbatt-empty-cold-mv = <3000>;
+	qcom,s3-entry-ibat-ua = <25000>;
+	qcom,s3-exit-ibat-ua = <45000>;
+	qcom,s3-entry-fifo-length = <2>;
+	qcom,qg-ext-sns;
+	qcom,qg-fast-chg-config;
+};
+
+/*
+ * 4.14 CAF sdmmagpie.dtsi (the board thermistors of the IDP DT surya was
+ * built on) + xiaomi/surya/surya-sdmmagpie.dtsi (the backlight thermistor),
+ * in the 6.1 ADC-TM5 form (channel index = reg, see the zones below).
+ */
+&pm6150_vadc {
+	rf_pa0_therm {
+		reg = <ADC5_AMUX_THM2_100K_PU>;
+		label = "rf_pa0_therm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,pre-scaling = <1 1>;
+	};
+
+	rf_pa1_therm {
+		reg = <ADC5_AMUX_THM3_100K_PU>;
+		label = "rf_pa1_therm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,pre-scaling = <1 1>;
+	};
+
+	quiet_therm {
+		reg = <ADC5_AMUX_THM4_100K_PU>;
+		label = "quiet_therm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,pre-scaling = <1 1>;
+	};
+};
+
+&pm6150_adc_tm {
+	status = "okay";
+
+	xo-therm@0 {
+		reg = <0>;
+		io-channels = <&pm6150_vadc ADC5_XO_THERM_100K_PU>;
+		qcom,ratiometric;
+		qcom,hw-settle-time-us = <200>;
+	};
+
+	rf-pa0-therm@1 {
+		reg = <1>;
+		io-channels = <&pm6150_vadc ADC5_AMUX_THM2_100K_PU>;
+		qcom,ratiometric;
+		qcom,hw-settle-time-us = <200>;
+	};
+
+	rf-pa1-therm@2 {
+		reg = <2>;
+		io-channels = <&pm6150_vadc ADC5_AMUX_THM3_100K_PU>;
+		qcom,ratiometric;
+		qcom,hw-settle-time-us = <200>;
+	};
+
+	quiet-therm@3 {
+		reg = <3>;
+		io-channels = <&pm6150_vadc ADC5_AMUX_THM4_100K_PU>;
+		qcom,ratiometric;
+		qcom,hw-settle-time-us = <200>;
+	};
+};
+
+&pm6150l_vadc {
+	pinctrl-names = "default";
+	pinctrl-0 = <&nvm_therm_default>, <&backlight_therm_default>;
+
+	conn_therm {
+		reg = <ADC5_AMUX_THM1_100K_PU>;
+		label = "conn_therm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,pre-scaling = <1 1>;
+	};
+
+	smb_therm {
+		reg = <ADC5_AMUX_THM2>;
+		label = "smb_therm";
+		qcom,hw-settle-time = <200>;
+		qcom,pre-scaling = <1 1>;
+	};
+
+	camera_ftherm {
+		reg = <ADC5_AMUX_THM3_100K_PU>;
+		label = "camera_ftherm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,pre-scaling = <1 1>;
+	};
+
+	nvm_therm {
+		reg = <ADC5_GPIO4_100K_PU>;
+		label = "nvm_therm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,pre-scaling = <1 1>;
+	};
+
+	/* 4.14 xiaomi/surya/surya-sdmmagpie.dtsi */
+	backlight_therm {
+		reg = <ADC5_GPIO1_100K_PU>;
+		label = "backlight_therm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,pre-scaling = <1 1>;
+	};
+};
+
+&pm6150l_adc_tm {
+	status = "okay";
+
+	conn-therm@0 {
+		reg = <0>;
+		io-channels = <&pm6150l_vadc ADC5_AMUX_THM1_100K_PU>;
+		qcom,ratiometric;
+		qcom,hw-settle-time-us = <200>;
+	};
+
+	camera-ftherm@1 {
+		reg = <1>;
+		io-channels = <&pm6150l_vadc ADC5_AMUX_THM3_100K_PU>;
+		qcom,ratiometric;
+		qcom,hw-settle-time-us = <200>;
+	};
+
+	nvm-therm@2 {
+		reg = <2>;
+		io-channels = <&pm6150l_vadc ADC5_GPIO4_100K_PU>;
+		qcom,ratiometric;
+		qcom,hw-settle-time-us = <200>;
+	};
+
+	/* 4.14 xiaomi/surya/surya-sdmmagpie.dtsi */
+	backlight-therm@3 {
+		reg = <3>;
+		io-channels = <&pm6150l_vadc ADC5_GPIO1_100K_PU>;
+		qcom,ratiometric;
+		qcom,hw-settle-time-us = <200>;
+	};
+};
+
+/*
+ * 4.14 surya-pm6150l.dtsi: the PM6150L LEDs. Not carried over: the 4.14
+ * "qcom,flashlight_0" child of &flash_led (label "flashlight", no
+ * max-current/trigger) -- leds-qpnp-flash-v2 only knows the "flash" and
+ * "torch" labels and would fail the whole probe on it; the base flash0/
+ * flash1, torch0/torch1 and switch2 nodes stay as they are. The "white"
+ * notification LED is the red channel (the tri-LED has no white channel).
+ */
+&pm6150l_lpg {
+	qcom,lut-patterns = <0 0 0 0 10 20 30 40 50 60 70 80 70
+			     60 50 40 30 20 10 0 0 0 0>;
+};
+
+&pm6150l_rgb_led {
+	red {
+		label = "white";
+	};
+
+	green {
+		status = "disabled";
+	};
+
+	blue {
+		status = "disabled";
+	};
+};
+
+/*
+ * Board thermistor zones: the 4.14 names, sensor = ADC-TM5 channel index
+ * (reg above); trips as 4.14 (passive, 125 C, userspace mitigates). The 4.14
+ * "thermal-governor = user_space" is not a 6.1 property.
+ */
+&thermal_zones {
+	xo_therm {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-sensors = <&pm6150_adc_tm 0>;
+		trips {
+			active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	rf_pa0_therm {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-sensors = <&pm6150_adc_tm 1>;
+		trips {
+			active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	rf_pa1_therm {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-sensors = <&pm6150_adc_tm 2>;
+		trips {
+			active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	quiet_therm {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-sensors = <&pm6150_adc_tm 3>;
+		trips {
+			active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	conn_therm {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-sensors = <&pm6150l_adc_tm 0>;
+		trips {
+			active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	camera_ftherm {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-sensors = <&pm6150l_adc_tm 1>;
+		trips {
+			active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	nvm_therm {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-sensors = <&pm6150l_adc_tm 2>;
+		trips {
+			active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	/* 4.14 xiaomi/surya/surya-sdmmagpie-thermal.dtsi */
+	backlight_therm {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-sensors = <&pm6150l_adc_tm 3>;
+		trips {
+			active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+};
+
+/*
+ * USB: USB 2.0 only (no USB3 QMP PHY on the board, as sweet/davinci), the
+ * 4.14 surya-sdmmagpie-usb.dtsi QUSB2 PHY tuning sequence.
+ */
+&usb0 {
+	dwc3@a600000 {
+		usb-phy = <&qusb_phy0>, <&usb_nop_phy>;
+		maximum-speed = "high-speed";
+	};
+};
+
+/* 4.14 surya-sdmmagpie-usb.dtsi, verbatim (the sm6150 base sequence differs) */
+&qusb_phy0 {
+	/* <value reg_offset> */
+	qcom,qusb-phy-init-seq =
+		<0x23 0x210 /* PWR_CTRL1 */
+		0x03 0x04  /* PLL_ANALOG_CONTROLS_TWO */
+		0x7c 0x18c /* PLL_CLOCK_INVERTERS */
+		0x80 0x2c  /* PLL_CMODE */
+		0x0a 0x184 /* PLL_LOCK_DELAY */
+		0x19 0xb4  /* PLL_DIGITAL_TIMERS_TWO */
+		0x40 0x194 /* PLL_BIAS_CONTROL_1 */
+		0x22 0x198 /* PLL_BIAS_CONTROL_2 */
+		0x21 0x214 /* PWR_CTRL2 */
+		0x08 0x220 /* IMP_CTRL1 */
+		0x58 0x224 /* IMP_CTRL2 */
+		0x77 0x240 /* TUNE1 */
+		0x7c 0x244 /* TUNE2 */
+		0xca 0x248 /* TUNE3 */
+		0x04 0x24c /* TUNE4 */
+		0x03 0x250 /* TUNE5 */
+		0x30 0x23c /* CHG_CTRL2 */
+		0x22 0x210>; /* PWR_CTRL1 */
+};
+
+/* microSD: 4.14 sdmmagpie-idp.dtsi supplies, surya card detect (active high, base) */
+&sdhc_2 {
+	vdd-supply = <&pm6150l_l9>;
+	qcom,vdd-voltage-level = <2950000 2950000>;
+	qcom,vdd-current-level = <0 800000>;
+
+	vdd-io-supply = <&pm6150l_l6>;
+	qcom,vdd-io-voltage-level = <1800000 2950000>;
+	qcom,vdd-io-current-level = <0 22000>;
+
+	pinctrl-names = "active", "sleep";
+	pinctrl-0 = <&sdc2_clk_on &sdc2_cmd_on &sdc2_data_on &sdc2_cd_on>;
+	pinctrl-1 = <&sdc2_clk_off &sdc2_cmd_off &sdc2_data_off &sdc2_cd_off>;
+
+	status = "okay";
+};
+
+/* UFS: 4.14 surya-sdmmagpie.dtsi */
+&ufshc_mem {
+	rpm-level = <3>;
+};
+
+/* 4.14 surya-sdmmagpie.dtsi */
+&gpu_gx_gdsc {
+	qcom,skip-disable-before-sw-enable;
+};
+
+/* 4.14 surya-haptic.dtsi: the Awinic AW8624 on qupv3_se1 (the "ti,drv2624" fallback compatible of 4.14 is dropped: no such driver) */
+&qupv3_se1_i2c {
+	status = "ok";
+
+	haptic@5A {
+		status = "ok";
+		compatible = "awinic,aw8624_haptic";
+		reg = <0x5A>;
+		reset-gpio = <&tlmm 63 0>;
+		irq-gpio = <&tlmm 26 0>;
+		vib_mode = <0>; /* 0: RAM mode 1:CONT mode*/
+		vib_f0_pre = < 2050 >;
+		vib_f0_cali_percen = < 7 >;
+		vib_cont_drv_lev = < 100 >;
+		vib_cont_drv_lvl_ov = < 105 >;
+		vib_cont_td = < 0xF06C >;
+		vib_cont_zc_thr = < 0x08F8 >;
+		vib_cont_num_brk = < 3 >;
+		vib_f0_coeff = < 260 >; /*Don't modify it*/
+		vib_f0_trace_parameter = < 9 5 1 15 >; /* Daniel 20200616 modify*/
+		vib_bemf_config = < 0x10 0x08 0x23 0xf8 >;
+		vib_sw_brake = < 0x2c >;
+		vib_tset = < 0x11 >;
+		vib_func_parameter1 = < 1 >;
+		vib_r_spare = < 0x68 >;
+		vib_effect_id_boundary = < 10 >;
+		vib_gain_flag = < 1 >;
+		vib_effect_max = < 170 >;
+		vib_trig_config = < 0 1 0 1 2
+				   0 1 0 1 2
+				   0 1 0 1 2 >;
+		vib_bst_vol_default = < 0x1b >;
+		vib_bst_vol_ram = < 0x1b >;
+		vib_bst_vol_rtp = < 0x16 >;
+		vib_rtp_time = < 20 20 20 20 20 20 20 20 20000 15000
+				15000 20000 25000 15000 30000 25000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 20000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 20000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 20000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 20000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 20000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 20000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 20000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 20000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 20000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 20000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 20000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 20000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 20000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 20000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 20000 20000 20000 20000 20000
+				20000 20000 20000 20000 20000 >;
+		pinctrl-names = "aw8624_reset_reset","aw8624_reset_active","aw8624_interrupt_active";
+		pinctrl-0 = <&msm_gpio_63>;
+		pinctrl-1 = <&msm_gpio_63_output_high>;
+		pinctrl-2 = <&msm_gpio_26>;
+
+		wf_0 {
+			/*CLICK*/
+			qcom,effect-id = <0>;
+			qcom,wf-vmax-mv = <3600>;
+			qcom,wf-pattern = [3e 3e];
+			qcom,wf-brake-pattern = [02 01 00 00];
+			qcom,wf-play-rate-us = <40000>;
+		};
+		wf_1 {
+			/*DOUBLE CLICK*/
+			qcom,effect-id = <1>;
+			qcom,wf-vmax-mv = <3600>;
+			qcom,wf-pattern = [7e 3e];
+			qcom,wf-brake-pattern = [03 01 00 00];
+			qcom,wf-play-rate-us = <40000>;
+		};
+		wf_2 {
+			/*TICK*/
+			qcom,effect-id = <2>;
+			qcom,wf-vmax-mv = <3600>;
+			qcom,wf-pattern = [7e 3e];
+			qcom,wf-brake-pattern = [02 01 00 00];
+			qcom,wf-play-rate-us = <40000>;
+		};
+		wf_3 {
+			/*THUD*/
+			qcom,effect-id = <3>;
+			qcom,wf-vmax-mv = <3600>;
+			qcom,wf-pattern = [3e 3e];
+			qcom,wf-brake-pattern = [02 01 00 00];
+			qcom,wf-play-rate-us = <30000>;
+		};
+		wf_4 {
+			/*POP*/
+			qcom,effect-id = <4>;
+			qcom,wf-vmax-mv = <3600>;
+			qcom,wf-pattern = [3e 3e];
+			qcom,wf-brake-pattern = [02 01 00 00];
+			qcom,wf-play-rate-us = <30000>;
+		};
+		wf_5 {
+			/*HEAVY CLICK*/
+			qcom,effect-id = <5>;
+			qcom,wf-vmax-mv = <3600>;
+			qcom,wf-pattern = [7e 7e 7e];
+			qcom,wf-brake-pattern = [03 03 01 00];
+			qcom,wf-play-rate-us = <40000>;
+		};
+		wf_6 {
+			/*CLICK*/
+			qcom,effect-id = <6>;
+			qcom,wf-vmax-mv = <3600>;
+			qcom,wf-pattern = [3e 3e];
+			qcom,wf-brake-pattern = [02 01 00 00];
+			qcom,wf-play-rate-us = <25000>;
+		};
+		wf_7 {
+			/*DOUBLE CLICK*/
+			qcom,effect-id = <7>;
+			qcom,wf-vmax-mv = <3600>;
+			qcom,wf-pattern = [7e 3e];
+			qcom,wf-brake-pattern = [03 01 00 00];
+			qcom,wf-play-rate-us = <25000>;
+		};
+		wf_8 {
+			/*TICK*/
+			qcom,effect-id = <8>;
+			qcom,wf-vmax-mv = <3600>;
+			qcom,wf-pattern = [7e 3e];
+			qcom,wf-brake-pattern = [02 01 00 00];
+			qcom,wf-play-rate-us = <35000>;
+		};
+		wf_9 {
+			/*THUD*/
+			qcom,effect-id = <9>;
+			qcom,wf-vmax-mv = <3600>;
+			qcom,wf-pattern = [3e 3e];
+			qcom,wf-brake-pattern = [02 01 00 00];
+			qcom,wf-play-rate-us = <15000>;
+		};
+		wf_10 {
+			/*POP*/
+			qcom,effect-id = <10>;
+			qcom,wf-vmax-mv = <3600>;
+			qcom,wf-pattern = [3e 3e];
+			qcom,wf-brake-pattern = [02 01 00 00];
+			qcom,wf-play-rate-us = <15000>;
+		};
+	};
+};
+
+/* 4.14 surya-sdmmagpie-idp.dtsi: the NQ NFC controller (PN5xx on qupv3_se2, /dev/nq-nci) */
+&qupv3_se2_i2c {
+	status = "ok";
+	qcom,clk-freq-out = <1000000>;
+
+	nq@28 {
+		compatible = "qcom,nq-nci";
+		reg = <0x28>;
+		qcom,nq-irq = <&tlmm 37 0x00>;
+		qcom,nq-ven = <&tlmm 12 0x00>;
+		qcom,nq-firm = <&tlmm 36 0x00>;
+		qcom,nq-clkreq = <&tlmm 31 0x00>;
+		qcom,nq-esepwr = <&tlmm 22 0x00>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <37 0>;
+		interrupt-names = "nfc_irq";
+		pinctrl-names = "nfc_active", "nfc_suspend";
+		pinctrl-0 = <&nfc_int_active &nfc_enable_active &nfc_clk_req_active>;
+		pinctrl-1 = <&nfc_int_suspend &nfc_enable_suspend &nfc_clk_req_suspend>;
+	};
+};
+
+/* 4.14 surya-sdmmagpie-idp.dtsi: the camera LDO, the BQ2597x charge pump and (surya-audio.dtsi) the amplifier, all on qupv3_se9 */
+&qupv3_se9_i2c {
+	status = "ok";
+
+	wl2866d@28 {
+		compatible = "xiaomi,wl2866d";
+		reg = <0x28>;
+		vin1-supply = <&pm6150l_s8>;
+		vin1-voltage-level = <1350000  1350000>;
+		vin2-supply = <&pm6150l_bob>;
+		vin2-voltage-level = <3300000  3300000>;
+		en-gpio =  <&pm6150l_gpios 1 0>;
+		status = "ok";
+	};
+
+	bq2597x-charger@65 {
+		compatible = "ti,bq2597x-standalone";
+		reg = <0x65>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <43 2>;
+		pinctrl-names = "bq_charger_active", "bq_charger_suspend";
+		pinctrl-0 = <&bq_charger_int_active>;
+		pinctrl-1 = <&bq_charger_int_suspend>;
+
+		ti,bq2597x,bat-ovp-alarm-disable;
+		ti,bq2597x,bat-ocp-disable;
+		ti,bq2597x,bat-ocp-alarm-disable;
+		ti,bq2597x,bat-ucp-alarm-disable;
+		ti,bq2597x,bat-ucp-disable;
+
+		ti,bq2597x,bat-therm-disable;
+		ti,bq2597x,bus-therm-disable;
+		ti,bq2597x,die-therm-disable;
+
+		ti,bq2597x,bat-ovp-threshold = <4550>;
+		ti,bq2597x,bat-ovp-alarm-threshold = <4450>;
+
+		ti,bq2597x,bus-ovp-threshold = <12000>;
+		ti,bq2597x,bus-ovp-alarm-threshold = <11000>;
+		ti,bq2597x,bus-ocp-threshold = <3500>;
+		ti,bq2597x,bus-ocp-alarm-threshold = <3300>;
+
+		ti,bq2597x,bat-therm-threshold = <0x15>; /* 4.1% */
+		ti,bq2597x,bus-therm-threshold = <0x15>; /* 4.1% */
+		ti,bq2597x,die-therm-threshold = <145>;
+		ti,bq2597x,ac-ovp-threshold = <14>;
+	};
+};
+
+#include "sdmmagpie-sde.dtsi"
+#include "sdmmagpie-gpu.dtsi"
+#include "surya-display.dtsi"
+#include "sdmmagpie-audio.dtsi"
+#include "surya-audio.dtsi"
+#include "surya-touch.dtsi"
+#include "surya-camera.dtsi"
+#include "surya-pinctrl.dtsi"
+#include "sdmmagpie-vidc.dtsi"
+
+/* the one symbol the dtbo overlay needs (built without -@, see the Makefile) */
+/ {
+	k61,dtbo-target = <&soc>;
+
+	__symbols__ {
+		soc = "/soc";
+	};
+};

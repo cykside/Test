@@ -220,20 +220,24 @@ extern const uint16_t nvt_spi_touch_key_array[NVT_SPI_TOUCH_KEY_NUM];
 #define NVT_SPI_PEN_TILT_MAX (60)
 
 /* Enable only when module have tp reset pin and connected to host */
-#define NVT_SPI_TOUCH_SUPPORT_HW_RST 0
+/* surya: the NT36672C module has its reset on tlmm 8 (4.14 NVT_TOUCH_SUPPORT_HW_RST 1) */
+#define NVT_SPI_TOUCH_SUPPORT_HW_RST 1
 
 //---Customerized func.---
 #define NVT_SPI_TOUCH_PROC 1
 #define NVT_SPI_TOUCH_EXT_PROC 1
 #define NVT_SPI_TOUCH_MP 0
 #define NVT_SPI_MT_PROTOCOL_B 1
-#define NVT_SPI_WAKEUP_GESTURE 0
+/* surya: double-tap-to-wake gestures, as the 4.14 surya driver (WAKEUP_GESTURE 1) */
+#define NVT_SPI_WAKEUP_GESTURE 1
 
 #if NVT_SPI_WAKEUP_GESTURE
 extern const uint16_t nvt_spi_gesture_key_array[];
 #endif
 #define NVT_SPI_BOOT_UPDATE_FIRMWARE 1
 #define NVT_SPI_BOOT_UPDATE_FIRMWARE_NAME "novatek_spi_fw.bin"
+/* the name actually requested, picked per active panel (novatek,firmware-names) */
+extern const char *nvt_spi_boot_fw_name;
 #define NVT_SPI_MP_UPDATE_FIRMWARE_NAME   "novatek_ts_mp.bin"
 #define NVT_SPI_POINT_DATA_CHECKSUM 1
 #define NVT_SPI_POINT_DATA_CHECKSUM_LEN 65

@@ -358,6 +358,13 @@ config MACH_XIAOMI_DAVINCI
 	help
 	  Build for the Xiaomi davinci (sm7150).
 
+config MACH_XIAOMI_SURYA
+	bool "Xiaomi surya (POCO X3 NFC)"
+	select MACH_XIAOMI_SDMMAGPIE
+	help
+	  Build for the Xiaomi surya (sm7125, POCO X3 NFC): NT36672C
+	  TFT LCD on WLED, NT36xxx SPI touch, TAS256x smart amp.
+
 config MACH_XIAOMI_PHOENIX
 	bool "Xiaomi phoenix (Redmi K30 / Poco X2)"
 	select MACH_XIAOMI_SDMMAGPIE

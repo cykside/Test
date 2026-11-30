@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * surya (POCO X3 NFC) display: the NT36672C FHD+ 1080x2400 TFT LCDs
+ * (Huaxing or Tianma, picked by the bootloader through msm_drm.dsi_display0=),
+ * video mode with DSC and 120 Hz dynamic FPS, WLED backlight, on
+ * sdmmagpie-sde.dtsi.
+ *
+ * Values from the 4.14 xiaomi/surya/surya-sdmmagpie-sde-display.dtsi and the
+ * CAF sdmmagpie-sde-display.dtsi it was built on (supplies, backlight, PHY
+ * timings, topology). The two panel dtsi files are the 4.14 ones, included
+ * as they come: each is an &mdss_mdp { } override, and the 6.1 DSI driver
+ * looks the panel the bootloader names up among the mdss_mdp children, as
+ * on violet and sweet.
+ */
+
+#include "dsi-panel-nt36672c-huaxing-fhd-video.dtsi"
+#include "dsi-panel-nt36672c-tianma-fhd-video.dtsi"
+
+&soc {
+	/*
+	 * 4.14 CAF sdmmagpie-sde-display.dtsi panel supplies: vddio from the
+	 * pm6150 L18 rail, lab/ibb from the pm6150l LCDB (surya enables it,
+	 * see below). The AMOLED bias rails are not used on this LCD.
+	 */
+	dsi_panel_pwr_supply: dsi_panel_pwr_supply {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		qcom,panel-supply-entry@0 {
+			reg = <0>;
+			qcom,supply-name = "vddio";
+			qcom,supply-min-voltage = <1800000>;
+			qcom,supply-max-voltage = <1904000>;
+			qcom,supply-enable-load = <32000>;
+			qcom,supply-disable-load = <80>;
+		};
+
+		qcom,panel-supply-entry@1 {
+			reg = <1>;
+			qcom,supply-name = "lab";
+			qcom,supply-min-voltage = <4600000>;
+			qcom,supply-max-voltage = <6000000>;
+			qcom,supply-enable-load = <100000>;
+			qcom,supply-disable-load = <100>;
+		};
+
+		qcom,panel-supply-entry@2 {
+			reg = <2>;
+			qcom,supply-name = "ibb";
+			qcom,supply-min-voltage = <4600000>;
+			qcom,supply-max-voltage = <6000000>;
+			qcom,supply-enable-load = <100000>;
+			qcom,supply-disable-load = <100>;
+			qcom,supply-post-on-sleep = <20>;
+		};
+	};
+};
+
+&sde_dsi {
+	/* 4.14: vddio on L18, no vdda-3p3 (the AMOLED rail); lab/ibb from the LCDB */
+	vddio-supply = <&pm6150_l18>;
+	lab-supply = <&lcdb_ldo_vreg>;
+	ibb-supply = <&lcdb_ncp_vreg>;
+
+	/*
+	 * ABL picks the panel with msm_drm.dsi_display0=, which the cmdline
+	 * does not carry: name the Huaxing one, as violet and sweet do.
+	 */
+	qcom,dsi-default-panel = <&dsi_nt36672c_huaxing_fhd_video>;
+};
+
+/*
+ * 4.14 surya-sdmmagpie-sde-display.dtsi per-panel overrides. The ESD error
+ * GPIO (tlmm 4) is left out: the 6.1 panel driver has no such property.
+ * TE on tlmm 10 and reset on pm6150l GPIO 9 come from sdmmagpie-sde.dtsi.
+ */
+&dsi_nt36672c_huaxing_fhd_video {
+	qcom,panel-supply-entries = <&dsi_panel_pwr_supply>;
+	qcom,mdss-dsi-t-clk-post = <0x04>;
+	qcom,mdss-dsi-t-clk-pre = <0x26>;
+	qcom,dsi-supported-dfps-list = <120 90 60 50 30>;
+	qcom,mdss-dsi-pan-enable-dynamic-fps;
+	qcom,mdss-dsi-pan-fps-update = "dfps_immediate_porch_mode_vfp";
+	/* 6.1 reads the controller and PHY index from the panel node */
+	qcom,dsi-select-clocks = "mux_byte_clk0", "mux_pixel_clk0";
+	qcom,dsi-ctrl-num = <0>;
+	qcom,dsi-phy-num = <0>;
+
+	qcom,mdss-dsi-display-timings {
+		timing@0 {
+			qcom,mdss-dsi-panel-phy-timings = [00 11 04 04 1e 1e 04
+				04 02 02 04 00];
+			qcom,display-topology = <1 1 1>;
+			qcom,default-topology-index = <0>;
+		};
+	};
+};
+
+&dsi_nt36672c_tianma_fhd_video {
+	qcom,panel-supply-entries = <&dsi_panel_pwr_supply>;
+	qcom,mdss-dsi-t-clk-post = <0x04>;
+	qcom,mdss-dsi-t-clk-pre = <0x26>;
+	qcom,dsi-supported-dfps-list = <120 90 60 50 30>;
+	qcom,mdss-dsi-pan-enable-dynamic-fps;
+	qcom,mdss-dsi-pan-fps-update = "dfps_immediate_porch_mode_vfp";
+	qcom,dsi-select-clocks = "mux_byte_clk0", "mux_pixel_clk0";
+	qcom,dsi-ctrl-num = <0>;
+	qcom,dsi-phy-num = <0>;
+
+	qcom,mdss-dsi-display-timings {
+		timing@0 {
+			qcom,mdss-dsi-panel-phy-timings = [00 11 04 04 1e 1e 04
+				04 02 02 04 00];
+			qcom,display-topology = <1 1 1>;
+			qcom,default-topology-index = <0>;
+		};
+	};
+};
+
+/*
+ * WLED backlight (drivers/video/backlight/qcom-spmi-wled.c, the
+ * qcom,pm6150l-spmi-wled binding), 4.14 surya-pm6150l.dtsi values: 25 mA
+ * full-scale current, CABC on source 1. The strings and OVP stay at the
+ * driver's pm6150l defaults, as they did on 4.14.
+ */
+&pm6150l_wled {
+	qcom,fs-current-limit = <25000>;
+	qcom,en-cabc;
+	qcom,cabc-sel = <1>;
+	status = "ok";
+};
+
+/* the panel's lab/ibb source (base node: disabled) */
+&pm6150l_lcdb {
+	status = "ok";
+};
+
+/*
+ * DEBUG: bring-up console on the panel. ABL leaves the video-mode panel
+ * scanning out the splash buffer (cont_splash_region), so fbcon can draw the
+ * kernel log there before any userspace commit (the SDE driver does not take
+ * the splash over here). 1080x2400, 32 bpp, as on violet and sweet.
+ */
+/ {
+	framebuffer@9c000000 {
+		compatible = "simple-framebuffer";
+		reg = <0x0 0x9c000000 0x0 0x9e3400>;
+		width = <1080>;
+		height = <2400>;
+		stride = <4320>;
+		format = "a8r8g8b8";
+	};
+};
+
+/*
+ * DEBUG: simplefb must be able to claim and ioremap the splash buffer. As
+ * plain reserved memory it stays in the linear map (System RAM), so the
+ * request fails ("cannot reserve video memory") and arm64 refuses to
+ * ioremap RAM. no-map keeps it out of the linear map.
+ */
+&cont_splash_memory {
+	no-map;
+};

@@ -62,7 +62,10 @@ $SRC/scripts/kconfig/merge_config.sh -m -O "$OUT" "$OUT/.config" \
   "$CFG/vendor/surya.config" >/dev/null
 $M olddefconfig
 
-KVER=$($M -s kernelrelease)
+# "make kernelrelease" just echoes include/config/kernel.release, which a
+# fresh output directory still carries from gki_defconfig (LOCALVERSION
+# "-4k"); regenerate it first so the name has the merged CONFIG_LOCALVERSION.
+KVER=$($M -s include/config/kernel.release >/dev/null && cat "$OUT/include/config/kernel.release")
 echo "==> kernel release: $KVER"
 for c in KASAN UBSAN WERROR DEBUG_INFO_NONE RUST SCHED_WALT; do
   printf '==> %-20s %s\n' "CONFIG_$c:" "$(grep -E "^CONFIG_$c=" "$OUT/.config" || echo n)"

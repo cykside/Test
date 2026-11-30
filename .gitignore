@@ -11,6 +11,8 @@
 # Normal rules (sorted alphabetically)
 #
 .*
+# ...but keep the GitHub Actions workflow that builds this tree
+!.github/
 *.a
 *.asn1.[ch]
 *.bc

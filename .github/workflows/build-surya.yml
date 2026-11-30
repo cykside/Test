@@ -1,0 +1,57 @@
+name: Build surya kernel (clang 17)
+
+# Builds the surya (POCO X3 NFC) kernel with the AOSP clang 17 prebuilt
+# (r487747c, the one build-surya.sh expects in ../toolchain) and packages it
+# as an AnyKernel3 zip with build-surya.sh. The artifact contains:
+#   surya-<release>-AnyKernel3.zip   (release carries the git sha) flash in recovery
+#   Image.gz-dtb / dtbo.img                          the parts, for fastboot
+#   surya.config                                     the configuration built
+on:
+  push:
+    branches: [ arena/**, main, master ]
+    paths-ignore: [ '**.md' ]
+  pull_request:
+    paths-ignore: [ '**.md' ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout kernel
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison flex libssl-dev libelf-dev zlib1g-dev zstd
+
+      - name: Fetch clang 17 (AOSP r487747c)
+        run: |
+          mkdir -p ../toolchain
+          git clone --depth 1 \
+            https://github.com/halogenOS/android_prebuilts_clang_host_linux-x86_clang-r487747c \
+            ../toolchain/clang-r487747c
+          ../toolchain/clang-r487747c/bin/clang --version | head -1
+
+      - name: Build kernel and AnyKernel3 zip
+        run: |
+          JOBS=$(nproc) ./build-surya.sh
+          test -s ../out-surya/dist/Image.gz-dtb
+          test -s ../out-surya/dist/dtbo.img
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: surya-kernel-${{ github.sha }}
+          path: ../out-surya/dist/*
+          if-no-files-found: error

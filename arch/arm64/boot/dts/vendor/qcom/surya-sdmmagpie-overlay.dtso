@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * surya 6.1 dtbo. The whole board is in surya-sdmmagpie.dtb; this overlay
+ * surya dtbo. The whole board is in surya-sdmmagpie.dtb; this overlay
  * only exists because ABL picks a dtbo entry by msm-id/board-id (the IDs of
  * the 4.14 surya-sdmmagpie-overlay.dts: msm 365, board 34, whose compatible
  * strings it also keeps) and applies it to the DTB before it boots. It marks

@@ -38,3 +38,6 @@ subdir-y += tesla
 subdir-y += ti
 subdir-y += toshiba
 subdir-y += xilinx
+
+# Xiaomi boards ported from the CAF 4.14 trees (violet, sweet, davinci, surya)
+subdir-y += vendor

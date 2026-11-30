@@ -17,12 +17,11 @@
  *   surya-pinctrl.dtsi  the board pin groups
  *
  * Hardware values come from the Xiaomi 4.14 surya DT
- * (arch/arm64/boot/dts/qcom/{surya-sdmmagpie.dts,surya/*.dtsi}, the CAF
+ * (arch/arm64/boot/dts/qcom/ surya-sdmmagpie.dts and surya-...dtsi, the CAF
  * sdmmagpie IDP DT it was built on included); the differences forced by the
  * 6.1 base DT are marked inline. Not carried over: the PM8009 and the
- * smb1355/smb1390 charge pumps (not in the base DT), the 4.14 ramoops node
- * (the base has its own), the PON timers (the base PON node has no pon_1/
- * pon_3 children), the se11 SPI codec-slave node (no driver).
+ * smb1355/smb1390 charge pumps (not in the base DT), the PON timers (the base
+ * PON node has no pon_1/pon_3 children), the se11 SPI codec-slave node (no driver).
  */
 
 #include "xiaomi-sdmmagpie-common.dtsi"
@@ -604,6 +603,24 @@
 /* UFS: 4.14 surya-sdmmagpie.dtsi */
 &ufshc_mem {
 	rpm-level = <3>;
+};
+
+/* 4.14 surya-sdmmagpie.dtsi: pstore region at the stock address, so the dumps
+ * sit exactly where the 4.14 kernel put them on this device. The base DT's
+ * own ramoops (0xa1600000, written for another board, no record-size) is
+ * disabled so only one pstore zone gets registered. */
+&ramoops {
+	status = "disabled";
+};
+
+&reserved_memory {
+	ramoops_mem: ramoops@9d800000 {
+		compatible = "ramoops";
+		reg = <0x0 0x9d800000 0x0 0x00400000>;
+		record-size = <0x80000>;
+		pmsg-size = <0x200000>;
+		console-size = <0x100000>;
+	};
 };
 
 /* 4.14 surya-sdmmagpie.dtsi */

@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 180
     steps:
       - name: Checkout kernel
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install build dependencies
         run: |
@@ -43,15 +43,22 @@ jobs:
             ../toolchain/clang-r487747c
           ../toolchain/clang-r487747c/bin/clang --version | head -1
 
+      # The default output dir is ../out-surya (outside the tree). upload-artifact
+      # cannot reach above the checkout, so build into .out/ instead - the
+      # kernel's ".gitignore" ignores every dot entry, so the tree stays clean
+      # and the release string carries no "-dirty".
       - name: Build kernel and AnyKernel3 zip
+        env:
+          OUT: ${{ github.workspace }}/.out
         run: |
           JOBS=$(nproc) ./build-surya.sh
-          test -s ../out-surya/dist/Image.gz-dtb
-          test -s ../out-surya/dist/dtbo.img
+          test -s "$OUT/dist/Image.gz-dtb"
+          test -s "$OUT/dist/dtbo.img"
+          ls "$OUT"/dist/*-AnyKernel3.zip
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: surya-kernel-${{ github.sha }}
-          path: ../out-surya/dist/*
+          path: .out/dist/*
           if-no-files-found: error

@@ -218,6 +218,20 @@
 	qcom,smb-internal-pull-kohm = <0>;
 	qcom,disable-suspend-on-collapse;
 	qcom,lpd-disable;
+
+	/*
+	 * The rest of the stock V14.0.1.0.SJGMIXM charger node the 6.18
+	 * driver reads: the CAF sdmmagpie-idp.dtsi values 4.14 inherited (the
+	 * 6.18 base node has none of them) -- software JEITA on the battery
+	 * profile's thresholds, the charger/parallel-charger thermal limits,
+	 * input suspend on a debug battery, and the QUSB2 PHY as the DP/DM
+	 * regulator for BC1.2 detection (as sweet and davinci do).
+	 */
+	qcom,sw-jeita-enable;
+	qcom,charger-temp-max = <800>;
+	qcom,smb-temp-max = <800>;
+	qcom,suspend-input-on-debug-batt;
+	dpdm-supply = <&qusb_phy0>;
 };
 
 /* 4.14 surya-sdmmagpie-idp.dtsi (the mi, options have no 6.1 reader; kept for parity) */
@@ -244,6 +258,15 @@
 	qcom,s3-entry-fifo-length = <2>;
 	qcom,qg-ext-sns;
 	qcom,qg-fast-chg-config;
+
+	/*
+	 * stock V14.0.1.0.SJGMIXM dtbo (also in the 4.14 CAF sdmmagpie-idp.dtsi,
+	 * not in the 4.14 surya overrides): the fuel-gauge behaviours the
+	 * qpnp-qg driver reads.
+	 */
+	qcom,cl-feedback-on;
+	qcom,hold-soc-while-full;
+	qcom,linearize-soc;
 };
 
 /*

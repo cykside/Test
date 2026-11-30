@@ -119,14 +119,18 @@
 
 /*
  * WLED backlight (drivers/video/backlight/qcom-spmi-wled.c, the
- * qcom,pm6150l-spmi-wled binding), 4.14 surya-pm6150l.dtsi values: 25 mA
- * full-scale current, CABC on source 1. The strings and OVP stay at the
- * driver's pm6150l defaults, as they did on 4.14.
+ * qcom,pm6150l-spmi-wled binding): 25 mA full-scale current and CABC on
+ * source 1 (4.14 surya-pm6150l.dtsi), three strings (qcom,string-cfg = 7,
+ * 4.14 surya-sdmmagpie-idp.dtsi and the stock V14.0.1.0.SJGMIXM dtbo).
+ * Without the property the driver would enable all four sinks of its
+ * pm6150l default (0xf), one more than this backlight has. OVP and the
+ * boost stay at the driver defaults, as on 4.14.
  */
 &pm6150l_wled {
 	qcom,fs-current-limit = <25000>;
 	qcom,en-cabc;
 	qcom,cabc-sel = <1>;
+	qcom,string-cfg = <7>;
 	status = "ok";
 };
 

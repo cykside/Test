@@ -11,15 +11,39 @@
  *    that took their rails from it are gone; the surya wide camera takes VAF
  *    from the uw_ldo_ois_drv_regulator as before, and the unused IDP
  *    cam-sensor@6 and actuator_triple_tele are dropped;
- *  - the base DT has no pm6150_gpios pinctrl node: the "CAM_SEL" standby
- *    line that 4.14 listed there for the front and the UW cameras (and for
- *    their EEPROMs) is dropped with its gpio-req-tbl entry (nothing drives
- *    it on this DT); the standby lines on the TLMM (cam-sensor@0/@4/@5,
- *    eeprom_triple_rear_aux) stay;
+ *  - the base DT has no pm6150_gpios pinctrl node, so it is added below
+ *    (the 4.14 CAF pm6150.dtsi definition in the 6.1 pinctrl-spmi-gpio
+ *    form; the driver binds "qcom,pm6150-gpio"): the "CAM_SEL" line on
+ *    PM6150 GPIO3 that 4.14 lists as the standby of the front and the UW
+ *    cameras and of the front EEPROM is kept, as in the stock
+ *    V14.0.1.0.SJGMIXM dtbo -- without it those sensors never leave
+ *    standby; the standby lines on the TLMM (cam-sensor@0/@4/@5,
+ *    eeprom_triple_rear_aux) stay as they were;
  *  - camera_mipi_switch_en (also on pm6150_gpios) is dropped: nothing uses it;
  *  - the three camera-flash nodes come from the CAF IDP file (PM6150L flash
  *    LEDs); 4.14 surya did not need to redefine them.
  */
+
+/*
+ * 4.14 CAF pm6150.dtsi: the PM6150 GPIO controller (the PMIC has GPIO1-4,
+ * 7 and 8), in the form of the base pm6150l_gpios node so that the 6.1
+ * pinctrl-spmi-gpio driver (compatible "qcom,pm6150-gpio") binds it. Only
+ * CAM_SEL on GPIO3 is used here.
+ */
+&pm6150_pmic {
+	pm6150_gpios: pinctrl@c000 {
+		compatible = "qcom,pm6150-gpio", "qcom,spmi-gpio";
+		reg = <0xc000>;
+		gpio-controller;
+		gpio-ranges = <&pm6150_gpios 0 0 10>;
+		#gpio-cells = <2>;
+		interrupt-controller;
+		#interrupt-cells = <2>;
+		interrupts = <0x0 0xc0 0 IRQ_TYPE_NONE>, <0x0 0xc1 0 IRQ_TYPE_NONE>,
+			     <0x0 0xc2 0 IRQ_TYPE_NONE>, <0x0 0xc3 0 IRQ_TYPE_NONE>,
+			     <0x0 0xc6 0 IRQ_TYPE_NONE>, <0x0 0xc7 0 IRQ_TYPE_NONE>;
+	};
+};
 
 &soc {
 	/* FROM-4.14 (dt/414/sdmmagpie-camera-sensor-idp.dtsi): CAF IDP, 4.14 bindings, check */
@@ -208,12 +232,15 @@
 		pinctrl-1 = <&cam_sensor_mclk0_suspend
 				&cam_sensor_front_suspend>;
 		gpios = <&tlmm 13 0>,
-			<&tlmm 23 0>;
+			<&tlmm 23 0>,
+			<&pm6150_gpios 3 0>;
 		gpio-reset = <1>;
-		gpio-req-tbl-num = <0 1>;
-		gpio-req-tbl-flags = <1 0>;
+		gpio-standby = <2>;
+		gpio-req-tbl-num = <0 1 2>;
+		gpio-req-tbl-flags = <1 0 0>;
 		gpio-req-tbl-label = "CAMIF_MCLK0",
-					"CAM_RESET4";
+					"CAM_RESET4",
+					"CAM_SEL";
 		sensor-mode = <0>;
 		cci-device = <0>;
 		cci-master = <1>;
@@ -438,12 +465,15 @@
 		pinctrl-1 = <&cam_sensor_mclk0_suspend
 				&cam_sensor_front_suspend>;
 		gpios = <&tlmm 13 0>,
-			<&tlmm 23 0>;
+			<&tlmm 23 0>,
+			<&pm6150_gpios 3 0>;
 		gpio-reset = <1>;
-		gpio-req-tbl-num = <0 1>;
-		gpio-req-tbl-flags = <1 0>;
+		gpio-standby = <2>;
+		gpio-req-tbl-num = <0 1 2>;
+		gpio-req-tbl-flags = <1 0 0>;
 		gpio-req-tbl-label = "CAMIF_MCLK0",
-					"CAM_RESET4";
+					"CAM_RESET4",
+					"CAM_SEL";
 		sensor-mode = <0>;
 		cci-device = <0>;
 		cci-master = <1>;
@@ -478,12 +508,15 @@
 		pinctrl-1 = <&cam_sensor_mclk3_suspend
 				&cam_sensor_rear3_suspend>;
 		gpios = <&tlmm 16 0>,
-				<&tlmm 24 0>;
+			<&tlmm 24 0>,
+			<&pm6150_gpios 3 0>;
 		gpio-reset = <1>;
-		gpio-req-tbl-num = <0 1>;
-		gpio-req-tbl-flags = <1 0>;
+		gpio-standby = <2>;
+		gpio-req-tbl-num = <0 1 2>;
+		gpio-req-tbl-flags = <1 0 0>;
 		gpio-req-tbl-label = "CAMIF_MCLK3",
-					"CAM_RESET3";
+					"CAM_RESET3",
+					"CAM_SEL";
 		sensor-mode = <0>;
 		cci-device = <1>;
 		cci-master = <0>;
